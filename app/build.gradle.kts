@@ -10,8 +10,8 @@ android {
         applicationId = "cl.horariofacil.duoc"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
     buildFeatures { compose = true }
 }
@@ -22,5 +22,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("org.apache.poi:poi-ooxml:5.3.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
