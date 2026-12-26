@@ -45,13 +45,13 @@ private fun HorarioFacilApp() {
     var loading by remember { mutableStateOf(false) }
     val careerOptions = listOf("Todas") + sections.map { it.career }.filter { it.isNotBlank() }.distinct().sorted()
     val campusOptions = listOf("Todas") + sections.map { it.campus }.filter { it.isNotBlank() }.distinct().sorted()
-    val semesterOptions = listOf("Todos") + sections.map { it.semester }.filter { it.isNotBlank() }.distinct().sorted()
+    val semesterOptions = listOf("Todos") + sections.map { it.semester }.filter { it.isNotBlank() }.distinct().sorted() + if (sections.any { it.semester.isBlank() }) listOf("Sin nivel") else emptyList()
     val planOptions = listOf("Todos") + sections.map { it.plan }.filter { it.isNotBlank() }.distinct().sorted()
     val jornadaOptions = listOf("Todas") + sections.map { it.jornada }.filter { it.isNotBlank() }.distinct().sorted()
     val filteredSections = sections.filter {
         (careerFilter == "Todas" || it.career == careerFilter) &&
         (campusFilter == "Todas" || it.campus == campusFilter) &&
-        (semesterFilter == "Todos" || it.semester == semesterFilter) &&
+        (semesterFilter == "Todos" || (semesterFilter == "Sin nivel" && it.semester.isBlank()) || it.semester == semesterFilter) &&
         (planFilter == "Todos" || it.plan == planFilter) &&
         (jornadaFilter == "Todas" || it.jornada == jornadaFilter)
     }
@@ -207,7 +207,7 @@ private fun HorarioFacilApp() {
                                 chosen.sections.sortedBy { it.name }.forEach { section ->
                                     appendLine("${section.name} (${section.code}) · Sección ${section.section}")
                                     section.meetings.sortedWith(compareBy<Meeting> { it.day }.thenBy { it.start }).forEach { meeting ->
-                                        appendLine("  ${dayName(meeting.day)} ${formatTime(meeting.start)}–${formatTime(meeting.end)}" +
+                                        appendLine("  ${dayName(meeting.day)}" + if (meeting.day == 8) " · En línea" else " ${formatTime(meeting.start)}–${formatTime(meeting.end)}" +
                                             if (meeting.room.isNotBlank()) " · Sala ${meeting.room}" else "")
                                     }
                                     appendLine()
