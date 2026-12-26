@@ -11,9 +11,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,85 +27,120 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HorarioFacilApp() {
-    var selectedName by remember { mutableStateOf<String?>(null) }
-    var message by remember { mutableStateOf("Importa el Excel de oferta académica para comenzar.") }
-    val picker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var fileName by remember { mutableStateOf<String?>(null) }
+    var sections by remember { mutableStateOf<List<CourseSection>>(emptyList()) }
+    var selectedCodes by remember { mutableStateOf(setOf<String>()) }
+    var schedules by remember { mutableStateOf<List<Schedule>>(emptyList()) }
+    var status by remember { mutableStateOf("Importa el Excel de oferta académica para comenzar.") }
+    var loading by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            selectedName = uri.lastPathSegment?.substringAfterLast('/') ?: "Archivo Excel seleccionado"
-            message = "Archivo seleccionado. La lectura y validación del formato se incorporarán en la siguiente etapa."
+            loading = true
+            fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "Excel seleccionado"
+            schedules = emptyList()
+            scope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) { ExcelScheduleReader.read(context, uri) }
+                    sections = result.sections
+                    selectedCodes = result.sections.map { it.code }.toSet()
+                    status = "Se detectaron ${result.sections.size} secciones de ${result.sections.map { it.code }.distinct().size} asignaturas."
+                } catch (e: Exception) {
+                    sections = emptyList()
+                    selectedCodes = emptySet()
+                    status = e.message ?: "No se pudo leer el Excel."
+                } finally { loading = false }
+            }
         }
     }
-
-    MaterialTheme(colorScheme = lightColorScheme(
-        primary = androidx.compose.ui.graphics.Color(0xFF174A78),
-        secondary = androidx.compose.ui.graphics.Color(0xFF55A9D8)
-    )) {
-        Scaffold(
-            topBar = {
-                TopAppBar(title = { Text("Horario Fácil") })
-            }
-        ) { padding ->
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+    MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF174A78), secondary = androidx.compose.ui.graphics.Color(0xFF55A9D8))) {
+        Scaffold(topBar = { TopAppBar(title = { Text("Horario Fácil · Duoc UC") }) }) { padding ->
+            LazyColumn(Modifier.fillMaxSize().padding(padding).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item {
-                    Text("Duoc UC", style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text("Organiza tus ramos y encuentra una combinación de horarios que te acomode.",
-                        style = MaterialTheme.typography.bodyLarge)
+                    Text("Arma tu horario sin cruces", style = MaterialTheme.typography.headlineSmall)
+                    Text("Carga el Excel que te entrega Duoc, elige tus ramos y genera alternativas.")
                 }
                 item {
                     Card {
-                        Column(Modifier.fillMaxWidth().padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("1. Carga tu Excel", style = MaterialTheme.typography.titleLarge)
-                            Text("Selecciona el archivo .xlsx que descargaste de Duoc UC. Se trabajará de forma local en el teléfono.")
-                            Button(onClick = { picker.launch(arrayOf(
-                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                "application/vnd.ms-excel",
-                                "*/*"
-                            )) }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Seleccionar Excel")
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("1. Archivo de oferta académica", style = MaterialTheme.typography.titleLarge)
+                            Button(onClick = { picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "*/*")) }, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
+                                Text(if (loading) "Leyendo Excel…" else "Seleccionar archivo Excel")
                             }
-                            selectedName?.let {
-                                Text("Archivo: $it", style = MaterialTheme.typography.bodyMedium)
-                                OutlinedButton(onClick = {
-                                    selectedName = null
-                                    message = "Archivo quitado. Puedes seleccionar otro Excel."
-                                }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Quitar archivo")
+                            fileName?.let { Text("Seleccionado: $it") }
+                            if (fileName != null) OutlinedButton(onClick = {
+                                fileName = null; sections = emptyList(); selectedCodes = emptySet(); schedules = emptyList()
+                                status = "Archivo quitado. Puedes cargar otro Excel."
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Quitar Excel y sus datos") }
+                        }
+                    }
+                }
+                if (sections.isNotEmpty()) {
+                    item { Text("2. Selecciona las asignaturas", style = MaterialTheme.typography.titleLarge) }
+                    items(sections.map { it.code to it.name }.distinctBy { it.first }) { item ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Checkbox(checked = item.first in selectedCodes, onCheckedChange = { checked ->
+                                selectedCodes = if (checked) selectedCodes + item.first else selectedCodes - item.first
+                                schedules = emptyList()
+                            })
+                            Column(Modifier.weight(1f)) {
+                                Text(item.second, style = MaterialTheme.typography.bodyLarge)
+                                Text(item.first, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    item {
+                        Button(onClick = {
+                            val chosen = sections.filter { it.code in selectedCodes }
+                            schedules = generateSchedules(chosen, 60)
+                            status = if (schedules.isEmpty()) "No encontramos una combinación sin cruces. Revisa los ramos seleccionados y las secciones disponibles."
+                                else "Encontramos ${schedules.size} alternativas sin cruces."
+                        }, enabled = selectedCodes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Generar horarios posibles") }
+                    }
+                }
+                if (schedules.isNotEmpty()) {
+                    item { Text("3. Tus alternativas", style = MaterialTheme.typography.titleLarge) }
+                    items(schedules) { schedule ->
+                        Card {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("${schedule.daysWithClasses} días de clases · ${formatTime(schedule.firstClass)}–${formatTime(schedule.lastClass)}", style = MaterialTheme.typography.titleMedium)
+                                schedule.sections.forEach { section ->
+                                    Text("${section.name} (${section.code}) · Sección ${section.section}")
+                                    section.meetings.forEach { m ->
+                                        Text("   ${dayName(m.day)} · ${formatTime(m.start)}–${formatTime(m.end)}" + if (m.room.isNotBlank()) " · Sala ${m.room}" else "", style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
+                                Text("Sin cruces", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
                 }
-                item {
-                    Card {
-                        Column(Modifier.fillMaxWidth().padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("2. Genera tus alternativas", style = MaterialTheme.typography.titleLarge)
-                            Text("La siguiente etapa incorporará la lectura de asignaturas, secciones y bloques horarios, junto con la detección de cruces.")
-                            Button(onClick = { message = if (selectedName == null)
-                                "Primero selecciona un archivo Excel."
-                                else "El archivo está seleccionado; todavía falta implementar el lector de Excel y el generador de combinaciones." },
-                                enabled = selectedName != null,
-                                modifier = Modifier.fillMaxWidth()) {
-                                Text("Generar horarios")
-                            }
-                        }
-                    }
-                }
-                item {
-                    Text(message, style = MaterialTheme.typography.bodyMedium)
-                }
-                item {
-                    Text("Los archivos no se guardan como historial. Puedes quitarlos para seleccionar otro.",
-                        style = MaterialTheme.typography.bodySmall)
-                }
+                item { Text(status, style = MaterialTheme.typography.bodyMedium) }
+                item { Text("Los Excel se procesan en el dispositivo. Al quitar el archivo se descartan los datos cargados; no se crea un historial.", style = MaterialTheme.typography.bodySmall) }
             }
         }
     }
 }
+
+private fun generateSchedules(input: List<CourseSection>, maxResults: Int): List<Schedule> {
+    val groups = input.groupBy { it.code }.values.map { it.distinctBy { s -> s.key } }
+    if (groups.isEmpty()) return emptyList()
+    val ordered = groups.sortedBy { it.size }
+    val results = mutableListOf<Schedule>()
+    fun search(index: Int, chosen: MutableList<CourseSection>) {
+        if (results.size >= maxResults) return
+        if (index == ordered.size) { results.add(Schedule(chosen.toList())); return }
+        for (option in ordered[index]) {
+            val conflict = chosen.any { existing -> existing.meetings.any { a -> option.meetings.any { b -> meetingsConflict(a, b) } } }
+            if (!conflict) {
+                chosen.add(option); search(index + 1, chosen); chosen.removeAt(chosen.lastIndex)
+            }
+            if (results.size >= maxResults) return
+        }
+    }
+    search(0, mutableListOf())
+    return results.shuffled().take(maxResults).sortedWith(compareBy<Schedule> { it.daysWithClasses }.thenBy { it.lastClass - it.firstClass })
+}
+private fun formatTime(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
+private fun dayName(day: Int) = listOf("", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado").getOrElse(day) { "Día $day" }
