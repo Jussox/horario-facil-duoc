@@ -136,6 +136,7 @@ private fun HorarioFacilApp() {
                     }
                 }
                 if (editingSection != null && selectedSchedule != null) {
+                    item {
                     val target = editingSection!!
                     AlertDialog(
                         onDismissRequest = { editingSection = null },
@@ -163,6 +164,7 @@ private fun HorarioFacilApp() {
                         },
                         confirmButton = { TextButton(onClick = { editingSection = null }) { Text("Cerrar") } }
                     )
+                    }
                 }
                 item { Text(status, style = MaterialTheme.typography.bodyMedium) }
                 item { Text("Los Excel se procesan en el dispositivo. Al quitar el archivo se descartan los datos cargados; no se crea un historial.", style = MaterialTheme.typography.bodySmall) }
