@@ -28,6 +28,6 @@ El flujo de GitHub Actions compila el APK de depuración y lo publica como artef
 
 ## Limitaciones pendientes
 - Validar el lector con un Excel real de oferta académica.
-- Completar la edición manual de secciones y la vista semanal.
+- Incorporar una vista semanal tipo calendario para visualizar bloques de clases de un vistazo.
 - Añadir exportación/compartir horario.
 - Probar instalación y funcionamiento en dispositivos Android reales.
