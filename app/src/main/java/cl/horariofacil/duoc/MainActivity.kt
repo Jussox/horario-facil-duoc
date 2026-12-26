@@ -5,9 +5,7 @@ import android.content.Intent
 import android.provider.OpenableColumns
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewModelScope
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,62 +28,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-data class HorarioUiState(
-    val fileName: String? = null,
-    val sections: List<CourseSection> = emptyList(),
-    val selectedCodes: Set<String> = emptySet(),
-    val schedules: List<Schedule> = emptyList(),
-    val selectedSchedule: Schedule? = null,
-    val editingSection: CourseSection? = null,
-    val careerFilter: String = "Todas",
-    val campusFilter: String = "Todas",
-    val semesterFilter: String = "Todos",
-    val planFilter: String = "Todos",
-    val jornadaFilter: String = "Todas",
-    val yearFilter: String = "Todos",
-    val periodFilter: String = "Todos",
-    val status: String = "Importa el Excel de oferta académica para comenzar.",
-    val loading: Boolean = false
-)
-
-/** El ViewModel mantiene un único UiState inmutable y lo actualiza con copy(). */
-class HorarioViewModel : ViewModel() {
-    var uiState by mutableStateOf(HorarioUiState())
-        private set
-
-    var fileName: String? get() = uiState.fileName
-        set(value) { uiState = uiState.copy(fileName = value) }
-    var sections: List<CourseSection> get() = uiState.sections
-        set(value) { uiState = uiState.copy(sections = value) }
-    var selectedCodes: Set<String> get() = uiState.selectedCodes
-        set(value) { uiState = uiState.copy(selectedCodes = value) }
-    var schedules: List<Schedule> get() = uiState.schedules
-        set(value) { uiState = uiState.copy(schedules = value) }
-    var selectedSchedule: Schedule? get() = uiState.selectedSchedule
-        set(value) { uiState = uiState.copy(selectedSchedule = value) }
-    var editingSection: CourseSection? get() = uiState.editingSection
-        set(value) { uiState = uiState.copy(editingSection = value) }
-    var careerFilter: String get() = uiState.careerFilter
-        set(value) { uiState = uiState.copy(careerFilter = value) }
-    var campusFilter: String get() = uiState.campusFilter
-        set(value) { uiState = uiState.copy(campusFilter = value) }
-    var semesterFilter: String get() = uiState.semesterFilter
-        set(value) { uiState = uiState.copy(semesterFilter = value) }
-    var planFilter: String get() = uiState.planFilter
-        set(value) { uiState = uiState.copy(planFilter = value) }
-    var jornadaFilter: String get() = uiState.jornadaFilter
-        set(value) { uiState = uiState.copy(jornadaFilter = value) }
-    var yearFilter: String get() = uiState.yearFilter
-        set(value) { uiState = uiState.copy(yearFilter = value) }
-    var periodFilter: String get() = uiState.periodFilter
-        set(value) { uiState = uiState.copy(periodFilter = value) }
-    var status: String get() = uiState.status
-        set(value) { uiState = uiState.copy(status = value) }
-    var loading: Boolean get() = uiState.loading
-        set(value) { uiState = uiState.copy(loading = value) }
-
-    val scope = viewModelScope
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
