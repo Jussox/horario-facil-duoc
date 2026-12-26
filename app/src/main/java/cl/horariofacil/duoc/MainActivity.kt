@@ -132,7 +132,7 @@ private fun HorarioFacilApp() {
                                 schedule.sections.forEach { section ->
                                     Text("${section.name} (${section.code}) · Sección ${section.section}")
                                     section.meetings.forEach { m ->
-                                        Text("   ${dayName(m.day)} · ${formatTime(m.start)}–${formatTime(m.end)}" + if (m.room.isNotBlank()) " · Sala ${m.room}" else "", style = MaterialTheme.typography.bodySmall)
+                                        Text("   ${dayName(m.day)}" + if (m.day == 8) " · Asignatura en línea" else " · ${formatTime(m.start)}–${formatTime(m.end)}" + if (m.room.isNotBlank()) " · Sala ${m.room}" else "", style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                                 Text("Sin cruces", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
@@ -176,7 +176,7 @@ private fun HorarioFacilApp() {
                                         }
                                         editingSection = null
                                     }) {
-                                        Text("Sección ${option.section} · " + option.meetings.joinToString { "${dayName(it.day)} ${formatTime(it.start)}" })
+                                        Text("Sección ${option.section} · " + option.meetings.joinToString { if (it.day == 8) "En línea" else "${dayName(it.day)} ${formatTime(it.start)}" })
                                     }
                                 }
                             }
@@ -222,7 +222,7 @@ private fun HorarioFacilApp() {
                                     Text(dayName(day), style = MaterialTheme.typography.titleMedium)
                                     meetings.forEach { (section, meeting) ->
                                         HorizontalDivider()
-                                        Text("${formatTime(meeting.start)}–${formatTime(meeting.end)}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                                        Text(if (meeting.day == 8) "En línea / asincrónica" else "${formatTime(meeting.start)}–${formatTime(meeting.end)}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
                                         Text(section.name, style = MaterialTheme.typography.bodyLarge)
                                         Text("Sección ${section.section}" +
                                             if (meeting.room.isNotBlank()) " · Sala ${meeting.room}" else "",
