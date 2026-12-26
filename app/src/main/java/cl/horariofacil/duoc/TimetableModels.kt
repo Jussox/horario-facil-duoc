@@ -19,8 +19,8 @@ data class CourseSection(
 }
 data class Schedule(val sections: List<CourseSection>) {
     val daysWithClasses: Int get() = sections.flatMap { it.meetings }.map { it.day }.distinct().size
-    val firstClass: Int get() = sections.flatMap { it.meetings }.minOfOrNull { it.start } ?: 0
-    val lastClass: Int get() = sections.flatMap { it.meetings }.maxOfOrNull { it.end } ?: 0
+    val firstClass: Int get() = sections.flatMap { it.meetings }.filter { it.day in 1..7 }.minOfOrNull { it.start } ?: 0
+    val lastClass: Int get() = sections.flatMap { it.meetings }.filter { it.day in 1..7 }.maxOfOrNull { it.end } ?: 0
 }
 fun meetingsConflict(a: Meeting, b: Meeting): Boolean = a.day == b.day && a.start < b.end && b.start < a.end
 fun Schedule.hasConflicts(): Boolean {
