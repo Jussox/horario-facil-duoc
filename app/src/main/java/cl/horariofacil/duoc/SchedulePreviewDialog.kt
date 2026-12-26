@@ -11,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
@@ -70,10 +69,7 @@ fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
                         Modifier.weight(1f).height(42.dp).clipToBounds()
                     ) {
                         Row(
-                            Modifier.width(dayColumnWidth * weekdays.size)
-                                .graphicsLayer {
-                                    translationX = -horizontalScrollState.value.toFloat()
-                                }
+                            Modifier.horizontalScroll(horizontalScrollState, enabled = false)
                         ) {
                             weekdays.forEach { day ->
                                 Box(
