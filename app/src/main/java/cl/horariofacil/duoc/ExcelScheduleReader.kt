@@ -81,7 +81,9 @@ object ExcelScheduleReader {
                             if (value.isNotBlank()) carry[col] = value
                         }
                         fun v(key: String): String = columns[key]?.let { col ->
-                            formatter.formatCellValue(row.getCell(col)).trim().ifBlank { carry[col].orEmpty() }
+                            val raw = formatter.formatCellValue(row.getCell(col)).trim()
+                            // En la oferta Duoc, Nivel vacío significa "sin nivel"; no heredar el nivel anterior.
+                            if (key == "semester" || key == "subjectType") raw else raw.ifBlank { carry[col].orEmpty() }
                         }.orEmpty()
 
                         val code = v("code").ifBlank { v("name") }
@@ -101,7 +103,7 @@ object ExcelScheduleReader {
                             code, name, section, v("semester"), v("career"), v("campus"), v("plan"),
                             v("jornada"), v("year"), v("period"), v("subjectType")
                         )
-                        val key = listOf(info.code, info.section, info.career, info.campus, info.plan, info.jornada, info.year, info.period).joinToString("|")
+                        val key = listOf(info.code, info.section, info.career, info.campus, info.plan, info.jornada, info.year, info.period, info.semester).joinToString("|")
                         val meetings = grouped.getOrPut(key) { mutableListOf() }
                         days.forEach { day ->
                             ranges.forEach { range ->
