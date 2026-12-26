@@ -1,8 +1,21 @@
 package cl.horariofacil.duoc
 
 data class Meeting(val day: Int, val start: Int, val end: Int, val room: String = "", val teacher: String = "")
-data class CourseSection(val code: String, val name: String, val section: String, val semester: String, val meetings: List<Meeting>) {
-    val key: String get() = "$code-$section"
+data class CourseSection(
+    val code: String,
+    val name: String,
+    val section: String,
+    val semester: String,
+    val meetings: List<Meeting>,
+    val career: String = "",
+    val campus: String = "",
+    val plan: String = "",
+    val jornada: String = "",
+    val year: String = "",
+    val period: String = "",
+    val subjectType: String = ""
+) {
+    val key: String get() = "$code-$section-$career-$campus"
 }
 data class Schedule(val sections: List<CourseSection>) {
     val daysWithClasses: Int get() = sections.flatMap { it.meetings }.map { it.day }.distinct().size
