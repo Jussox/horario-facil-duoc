@@ -34,6 +34,7 @@ fun HorarioFacilApp(state: HorarioViewModel) {
     var periodFilter by state::periodFilter
     var status by state::status
     var loading by state::loading
+    var previewSchedule by remember { mutableStateOf<Schedule?>(null) }
     // Cada lista depende de los filtros anteriores; el plan se conserva como dato de cada ramo.
     val careerOptions = listOf("Todas") + sections.map { it.career }.filter { it.isNotBlank() }.distinct().sorted()
     val byCareer = sections.filter { careerFilter == "Todas" || it.career == careerFilter }
@@ -159,7 +160,12 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                                     }
                                 }
                                 Text("Sin cruces", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                                Button(onClick = { selectedSchedule = schedule }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedSchedule == schedule) "Horario seleccionado" else "Elegir este horario") }
+                                OutlinedButton(onClick = { previewSchedule = schedule }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Vista previa del horario")
+                                }
+                                Button(onClick = { selectedSchedule = schedule }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (selectedSchedule == schedule) "Horario seleccionado" else "Elegir este horario")
+                                }
                             }
                         }
                     }
@@ -260,6 +266,9 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                 item { Text(status, style = MaterialTheme.typography.bodyMedium) }
                 item { Text("Los Excel se procesan en el dispositivo. Al quitar el archivo se descartan los datos cargados; no se crea un historial.", style = MaterialTheme.typography.bodySmall) }
             }
+        }
+        previewSchedule?.let { schedule ->
+            SchedulePreviewDialog(schedule = schedule, onDismiss = { previewSchedule = null })
         }
     }
 }
