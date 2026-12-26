@@ -9,19 +9,30 @@ import java.util.Locale
 data class ExcelReadResult(val sections: List<CourseSection>, val warnings: List<String>)
 
 object ExcelScheduleReader {
-    // Formato del Excel de referencia Duoc UC 2021.
-    // Columnas relevantes: Sigla, Asignatura, Sección, Horario, Sala, Docente, Día.
     private val aliases = mapOf(
-        "code" to listOf("sigla", "codigo", "código", "cod ramo", "cod. ramo", "cod asignatura"),
+        "code" to listOf("sigla", "codigo", "código", "cod ramo", "cod asignatura"),
         "name" to listOf("asignatura", "ramo", "nombre asignatura", "nombre ramo", "curso"),
         "section" to listOf("seccion", "sección", "paralelo"),
         "semester" to listOf("nivel", "semestre"),
-        "day" to listOf("dia", "día"),
-        "time" to listOf("horario", "bloque horario"),
+        "day" to listOf("dia", "día", "dias", "días"),
+        "time" to listOf("horario", "bloque horario", "hora"),
         "start" to listOf("inicio", "hora inicio", "desde", "hora desde"),
         "end" to listOf("termino", "término", "fin", "hora fin", "hasta", "hora hasta"),
         "room" to listOf("sala", "aula"),
-        "teacher" to listOf("docente", "profesor", "profesora")
+        "teacher" to listOf("docente", "profesor", "profesora"),
+        "career" to listOf("carrera", "programa"),
+        "campus" to listOf("sede", "campus"),
+        "plan" to listOf("plan", "plan de estudios"),
+        "jornada" to listOf("jornada"),
+        "year" to listOf("año", "ano"),
+        "period" to listOf("periodo", "período"),
+        "subjectType" to listOf("tipo asignatura", "tipo de asignatura")
+    )
+
+    private data class CourseInfo(
+        val code: String, val name: String, val section: String, val semester: String,
+        val career: String, val campus: String, val plan: String, val jornada: String,
+        val year: String, val period: String, val subjectType: String
     )
 
     fun read(context: Context, uri: Uri): ExcelReadResult {
@@ -30,10 +41,12 @@ object ExcelScheduleReader {
             WorkbookFactory.create(stream).use { workbook ->
                 val formatter = DataFormatter(Locale("es", "CL"))
                 val grouped = linkedMapOf<String, MutableList<Meeting>>()
-                val details = linkedMapOf<String, Triple<String, String, String>>()
+                val details = linkedMapOf<String, CourseInfo>()
                 var headerFound = false
                 for (sheet in workbook) {
-                    for (r in 0..minOf(sheet.lastRowNum, 40)) {
+                    var headerRow = -1
+                    var columns = emptyMap<String, Int>()
+                    for (r in 0..minOf(sheet.lastRowNum, 80)) {
                         val row = sheet.getRow(r) ?: continue
                         val found = mutableMapOf<String, Int>()
                         for (c in 0 until row.lastCellNum.coerceAtLeast(0)) {
@@ -43,36 +56,70 @@ object ExcelScheduleReader {
                             }
                         }
                         val hasTime = found.containsKey("time") || (found.containsKey("start") && found.containsKey("end"))
-                        if (!found.containsKey("day") || !hasTime ||
-                            (!found.containsKey("code") && !found.containsKey("name"))) continue
-                        headerFound = true
-
-                        for (ri in r + 1..sheet.lastRowNum) {
-                            val data = sheet.getRow(ri) ?: continue
-                            fun v(k: String) = found[k]?.let { formatter.formatCellValue(data.getCell(it)).trim() }.orEmpty()
-                            val code = v("code").ifBlank { v("name") }
-                            if (code.isBlank()) continue
-                            val name = v("name").ifBlank { code }
-                            val section = v("section").ifBlank { "Única" }
-                            val day = parseDay(v("day")) ?: continue
-                            val range = if (found.containsKey("time")) parseTimeRange(v("time")) else {
-                                val start = parseMinutes(v("start"))
-                                val end = parseMinutes(v("end"))
-                                if (start != null && end != null && end > start) start to end else null
-                            } ?: continue
-                            val key = "$code|$section"
-                            grouped.getOrPut(key) { mutableListOf() }.add(Meeting(day, range.first, range.second, v("room"), v("teacher")))
-                            details[key] = Triple(code, name, v("semester"))
+                        if (found.containsKey("day") && hasTime && (found.containsKey("code") || found.containsKey("name"))) {
+                            headerFound = true
+                            headerRow = r
+                            columns = found
+                            break
                         }
-                        if (grouped.isNotEmpty()) break
                     }
-                    if (grouped.isNotEmpty()) break
+                    if (headerRow < 0) continue
+
+                    // Excel suele combinar celdas de carrera, sede, asignatura y sección.
+                    // Conservamos el último valor no vacío para interpretar las filas combinadas.
+                    val carry = mutableMapOf<Int, String>()
+                    for (ri in headerRow + 1..sheet.lastRowNum) {
+                        val row = sheet.getRow(ri) ?: continue
+                        val rowHasAnyValue = (0 until row.lastCellNum.coerceAtLeast(0))
+                            .any { formatter.formatCellValue(row.getCell(it)).isNotBlank() }
+                        if (!rowHasAnyValue) {
+                            carry.clear()
+                            continue
+                        }
+                        for (col in columns.values.distinct()) {
+                            val value = formatter.formatCellValue(row.getCell(col)).trim()
+                            if (value.isNotBlank()) carry[col] = value
+                        }
+                        fun v(key: String): String = columns[key]?.let { col ->
+                            formatter.formatCellValue(row.getCell(col)).trim().ifBlank { carry[col].orEmpty() }
+                        }.orEmpty()
+
+                        val code = v("code").ifBlank { v("name") }
+                        if (code.isBlank()) continue
+                        val name = v("name").ifBlank { code }
+                        val section = v("section").ifBlank { "Única" }
+                        val days = parseDays(v("day"))
+                        val ranges = if (columns.containsKey("time")) parseTimeRanges(v("time")) else {
+                            val start = parseMinutes(v("start"))
+                            val end = parseMinutes(v("end"))
+                            if (start != null && end != null && end > start) listOf(start to end) else emptyList()
+                        }
+                        if (days.isEmpty() || ranges.isEmpty()) continue
+
+                        val info = CourseInfo(
+                            code, name, section, v("semester"), v("career"), v("campus"), v("plan"),
+                            v("jornada"), v("year"), v("period"), v("subjectType")
+                        )
+                        val key = listOf(info.code, info.section, info.career, info.campus, info.plan, info.jornada, info.year, info.period).joinToString("|")
+                        val meetings = grouped.getOrPut(key) { mutableListOf() }
+                        days.forEach { day ->
+                            ranges.forEach { range ->
+                                meetings.add(Meeting(day, range.first, range.second, v("room"), v("teacher")))
+                            }
+                        }
+                        details[key] = info
+                    }
                 }
-                if (!headerFound) error("No encontré los encabezados Sigla, Asignatura, Sección, Horario y Día del Excel Duoc.")
-                if (grouped.isEmpty()) error("Encontré los encabezados del Excel, pero no pude interpretar sus filas de horarios. Necesito revisar cómo vienen escritos los días y las horas.")
+                if (!headerFound) error("No encontré una fila de encabezados con Sigla/Asignatura, Día y Horario.")
+                if (grouped.isEmpty()) error("Reconocí los encabezados, pero no pude interpretar días y horas. El formato de las celdas Horario/Día del Excel necesita un ajuste.")
                 val sections = grouped.map { (key, meetings) ->
                     val d = details.getValue(key)
-                    CourseSection(d.first, d.second, key.substringAfter('|'), d.third, meetings.distinct())
+                    CourseSection(
+                        code = d.code, name = d.name, section = d.section, semester = d.semester,
+                        meetings = meetings.distinct(), career = d.career, campus = d.campus,
+                        plan = d.plan, jornada = d.jornada, year = d.year, period = d.period,
+                        subjectType = d.subjectType
+                    )
                 }
                 return ExcelReadResult(sections, emptyList())
             }
@@ -80,29 +127,30 @@ object ExcelScheduleReader {
     }
 
     private fun normalize(s: String) = s.lowercase(Locale.ROOT)
-        .replace(Regex("[^a-z0-9áéíóúñ ]"), "").trim()
+        .replace(Regex("[^a-z0-9áéíóúñ ]"), " ").replace(Regex("\\s+"), " ").trim()
 
-    private fun parseDay(raw: String): Int? {
+    private fun parseDays(raw: String): List<Int> {
         val value = normalize(raw)
-        return when {
-            value.startsWith("lun") -> 1
-            value.startsWith("mar") -> 2
-            (value.startsWith("mie") || value.startsWith("mié")) -> 3
-            value.startsWith("jue") -> 4
-            value.startsWith("vie") -> 5
-            (value.startsWith("sab") || value.startsWith("sáb")) -> 6
-            value.startsWith("dom") -> 7
-            value.contains("online") || value.contains("linea") || value.contains("línea") -> 8
-            else -> raw.toIntOrNull()?.takeIf { it in 1..7 }
-        }
+        val found = mutableListOf<Int>()
+        val patterns = listOf(
+            1 to Regex("\\blun(?:es)?\\b"), 2 to Regex("\\bmar(?:tes)?\\b"),
+            3 to Regex("\\bmi[eé](?:rcoles)?\\b"), 4 to Regex("\\bjue(?:ves)?\\b"),
+            5 to Regex("\\bvie(?:rnes)?\\b"), 6 to Regex("\\bs[aá]b(?:ado)?\\b"),
+            7 to Regex("\\bdom(?:ingo)?\\b")
+        )
+        patterns.forEach { (day, pattern) -> if (pattern.containsMatchIn(value)) found.add(day) }
+        if (found.isEmpty() && (value.contains("online") || value.contains("linea"))) found.add(8)
+        if (found.isEmpty()) raw.toIntOrNull()?.takeIf { it in 1..7 }?.let { found.add(it) }
+        return found
     }
 
-    private fun parseTimeRange(raw: String): Pair<Int, Int>? {
+    private fun parseTimeRanges(raw: String): List<Pair<Int, Int>> {
         val matches = Regex("(\\d{1,2})[:.](\\d{2})").findAll(raw).toList()
-        if (matches.size < 2) return null
-        val start = parseMinutes(matches[0].value) ?: return null
-        val end = parseMinutes(matches[1].value) ?: return null
-        return if (end > start) start to end else null
+        if (matches.size < 2) return emptyList()
+        val values = matches.mapNotNull { parseMinutes(it.value) }
+        return values.chunked(2).mapNotNull { pair ->
+            if (pair.size == 2 && pair[1] > pair[0]) pair[0] to pair[1] else null
+        }
     }
 
     private fun parseMinutes(raw: String): Int? {
