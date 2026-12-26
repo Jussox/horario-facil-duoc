@@ -23,7 +23,7 @@ private val courseColors = listOf(
 @Composable
 fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
     var selected by remember { mutableStateOf<Pair<CourseSection, Meeting>?>(null) }
-    val weekdays = (1..6).toList()
+    val weekdays = (1..7).toList()
     val meetings = schedule.sections.flatMap { section -> section.meetings.filter { it.day in 1..6 }.map { section to it } }
     val online = schedule.sections.flatMap { section -> section.meetings.filter { it.day == 8 }.map { section to it } }
     val start = ((meetings.minOfOrNull { it.second.start } ?: 8 * 60) / 30) * 30
