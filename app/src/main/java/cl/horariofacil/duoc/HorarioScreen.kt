@@ -100,14 +100,14 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                     }
                 }
                 if (sections.isNotEmpty()) {
-                    item { Text("2. Filtra tu oferta académica", style = MaterialTheme.typography.titleLarge) }
+                    item { SectionHeader("2. Filtra tu oferta académica") }
                     if (careerOptions.size > 1) item { FilterDropdown("Carrera", careerFilter, careerOptions) { careerFilter = it; campusFilter = "Todas"; jornadaFilter = "Todas"; yearFilter = "Todos"; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
                     if (campusOptions.size > 1) item { FilterDropdown("Sede", campusFilter, campusOptions) { campusFilter = it; jornadaFilter = "Todas"; yearFilter = "Todos"; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
                     if (jornadaOptions.size > 1) item { FilterDropdown("Jornada", jornadaFilter, jornadaOptions) { jornadaFilter = it; yearFilter = "Todos"; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
                     if (yearOptions.size > 1) item { FilterDropdown("Año", yearFilter, yearOptions) { yearFilter = it; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
                     if (periodOptions.size > 1) item { FilterDropdown("Período", periodFilter, periodOptions) { periodFilter = it; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
                     if (semesterOptions.size > 1) item { FilterDropdown("Nivel / semestre", semesterFilter, semesterOptions) { semesterFilter = it; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
-                        item { Text("3. Selecciona las asignaturas (${filteredSections.distinctBy { it.courseKey }.size} disponibles)", style = MaterialTheme.typography.titleLarge) }
+                        item { SectionHeader("3. Selecciona las asignaturas (${filteredSections.distinctBy { it.courseKey }.size} disponibles)") }
                         items(filteredSections.distinctBy { it.courseKey }) { item ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Checkbox(checked = item.courseKey in selectedCourseKeys, onCheckedChange = { checked ->
@@ -124,15 +124,20 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                         }
                         item {
                             Button(onClick = {
-                                val missingFilter = when {
-                                    careerOptions.size > 1 && careerFilter == "Todas" -> "Selecciona tu carrera antes de generar horarios."
-                                    campusOptions.size > 1 && campusFilter == "Todas" -> "Selecciona una sede antes de generar horarios."
-                                    semesterOptions.size > 1 && semesterFilter == "Todos" -> "Selecciona el nivel o semestre que cursarás."
-                                    jornadaOptions.size > 1 && jornadaFilter == "Todas" -> "Selecciona tu jornada (diurna o vespertina)."
-                                    yearOptions.size > 1 && yearFilter == "Todos" -> "Selecciona el año de la oferta."
-                                    periodOptions.size > 1 && periodFilter == "Todos" -> "Selecciona el período de la oferta."
-                                    else -> null
-                                }
+                                val missingFilter = Validaciones.validarFiltrosRequeridos(
+                                    careerOptions = careerOptions,
+                                    careerFilter = careerFilter,
+                                    campusOptions = campusOptions,
+                                    campusFilter = campusFilter,
+                                    semesterOptions = semesterOptions,
+                                    semesterFilter = semesterFilter,
+                                    jornadaOptions = jornadaOptions,
+                                    jornadaFilter = jornadaFilter,
+                                    yearOptions = yearOptions,
+                                    yearFilter = yearFilter,
+                                    periodOptions = periodOptions,
+                                    periodFilter = periodFilter
+                                )
                                 if (missingFilter != null) {
                                     status = missingFilter
                                     schedules = emptyList()
@@ -148,7 +153,7 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                         }
                 }
                 if (schedules.isNotEmpty()) {
-                    item { Text("3. Tus alternativas", style = MaterialTheme.typography.titleLarge) }
+                    item { SectionHeader("3. Tus alternativas") }
                     items(schedules) { schedule ->
                         Card {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -172,7 +177,7 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                 }
 
                 if (selectedSchedule != null) {
-                    item { Text("4. Ajustar secciones", style = MaterialTheme.typography.titleLarge) }
+                    item { SectionHeader("4. Ajustar secciones") }
                     items(selectedSchedule!!.sections) { section ->
                         Card {
                             Column(Modifier.fillMaxWidth().padding(12.dp)) {
@@ -194,9 +199,7 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                                 sections.filter { it.courseKey == target.courseKey }.forEach { option ->
                                     TextButton(onClick = {
                                         val others = selectedSchedule!!.sections.filterNot { it.courseKey == target.courseKey }
-                                        val conflict = others.any { other ->
-                                            other.meetings.any { a -> option.meetings.any { b -> meetingsConflict(a, b) } }
-                                        }
+                                        val conflict = Validaciones.tieneCruceConHorario(option, others)
                                         if (conflict) {
                                             status = "Esa sección tiene un cruce con otra asignatura."
                                         } else {
@@ -216,7 +219,7 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                 }
 
                 if (selectedSchedule != null) {
-                    item { Text("5. Vista semanal", style = MaterialTheme.typography.titleLarge) }
+                    item { SectionHeader("5. Vista semanal") }
                     item {
                         Button(onClick = {
                             val chosen = selectedSchedule!!
@@ -263,7 +266,7 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                         }
                     }
                 }
-                item { Text(status, style = MaterialTheme.typography.bodyMedium) }
+                item { StatusMessage(status) }
                 item { Text("Los Excel se procesan en el dispositivo. Al quitar el archivo se descartan los datos cargados; no se crea un historial.", style = MaterialTheme.typography.bodySmall) }
             }
         }
