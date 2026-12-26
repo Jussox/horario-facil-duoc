@@ -32,6 +32,10 @@ fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
     val timeColumnWidth = 58.dp
     val dayColumnWidth = 116.dp
 
+    // Un único estado horizontal mantiene sincronizados los encabezados y las asignaturas.
+    val horizontalScrollState = rememberScrollState()
+    val verticalScrollState = rememberScrollState()
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -50,64 +54,88 @@ fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
                     TextButton(onClick = onDismiss) { Text("Cerrar") }
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                    Box(Modifier.width(timeColumnWidth).height(42.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+
+                // La hora queda fuera del desplazamiento horizontal.
+                Row(Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier.width(timeColumnWidth).height(42.dp),
+                        contentAlignment = androidx.compose.ui.Alignment.Center
+                    ) {
                         Text("Hora", style = MaterialTheme.typography.labelSmall)
                     }
-                    weekdays.forEach { day ->
-                        Box(Modifier.width(dayColumnWidth).height(42.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                            Text(dayName(day), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Row(Modifier.horizontalScroll(horizontalScrollState)) {
+                        weekdays.forEach { day ->
+                            Box(
+                                Modifier.width(dayColumnWidth).height(42.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.Center
+                            ) {
+                                Text(dayName(day), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
                         }
                     }
                 }
+
+                // El scroll vertical mueve la columna de horas y la grilla juntas.
+                // El horizontal solo afecta a los días y sus bloques, no a la hora.
                 Row(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                        .horizontalScroll(rememberScrollState())
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(verticalScrollState)
                 ) {
                     Column(Modifier.width(timeColumnWidth).height(timelineHeight)) {
                         var hour = start
                         while (hour < end) {
-                            Box(Modifier.height((60 * pixelsPerMinute).dp).fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+                            Box(
+                                Modifier.height((60 * pixelsPerMinute).dp).fillMaxWidth(),
+                                contentAlignment = androidx.compose.ui.Alignment.TopCenter
+                            ) {
                                 Text(formatTime(hour), style = MaterialTheme.typography.labelSmall)
                             }
                             hour += 60
                         }
                     }
-                    weekdays.forEach { day ->
-                        val dayMeetings = meetings.filter { it.second.day == day }
-                        Box(
-                            Modifier.width(dayColumnWidth).height(timelineHeight)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f))
-                        ) {
-                            var line = 0
-                            while (start + line * 60 < end) {
-                                HorizontalDivider(
-                                    Modifier.offset(y = (line * 60 * pixelsPerMinute).dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                )
-                                line++
-                            }
-                            dayMeetings.forEach { (section, meeting) ->
-                                val colorIndex = schedule.sections.indexOfFirst { it.courseKey == section.courseKey }.coerceAtLeast(0) % courseColors.size
-                                val top = ((meeting.start - start) * pixelsPerMinute).coerceAtLeast(0f)
-                                val height = ((meeting.end - meeting.start) * pixelsPerMinute).coerceAtLeast(42f)
-                                Card(
-                                    onClick = { selected = section to meeting },
-                                    modifier = Modifier.offset(y = top.dp).padding(horizontal = 3.dp)
-                                        .width(dayColumnWidth - 6.dp).height(height.dp),
-                                    colors = CardDefaults.cardColors(containerColor = courseColors[colorIndex]),
-                                    shape = RoundedCornerShape(9.dp)
-                                ) {
-                                    Column(Modifier.fillMaxSize().padding(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(section.name, style = MaterialTheme.typography.labelSmall, maxLines = 3)
-                                        Text("${formatTime(meeting.start)}–${formatTime(meeting.end)}", style = MaterialTheme.typography.labelSmall)
-                                        if (meeting.room.isNotBlank()) Text(meeting.room, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+
+                    Row(
+                        Modifier.height(timelineHeight).horizontalScroll(horizontalScrollState)
+                    ) {
+                        weekdays.forEach { day ->
+                            val dayMeetings = meetings.filter { it.second.day == day }
+                            Box(
+                                Modifier.width(dayColumnWidth).height(timelineHeight)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f))
+                            ) {
+                                var line = 0
+                                while (start + line * 60 < end) {
+                                    HorizontalDivider(
+                                        Modifier.offset(y = (line * 60 * pixelsPerMinute).dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant
+                                    )
+                                    line++
+                                }
+                                dayMeetings.forEach { (section, meeting) ->
+                                    val colorIndex = schedule.sections.indexOfFirst { it.courseKey == section.courseKey }.coerceAtLeast(0) % courseColors.size
+                                    val top = ((meeting.start - start) * pixelsPerMinute).coerceAtLeast(0f)
+                                    val height = ((meeting.end - meeting.start) * pixelsPerMinute).coerceAtLeast(42f)
+                                    Card(
+                                        onClick = { selected = section to meeting },
+                                        modifier = Modifier.offset(y = top.dp).padding(horizontal = 3.dp)
+                                            .width(dayColumnWidth - 6.dp).height(height.dp),
+                                        colors = CardDefaults.cardColors(containerColor = courseColors[colorIndex]),
+                                        shape = RoundedCornerShape(9.dp)
+                                    ) {
+                                        Column(
+                                            Modifier.fillMaxSize().padding(5.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(section.name, style = MaterialTheme.typography.labelSmall, maxLines = 3)
+                                            Text("${formatTime(meeting.start)}–${formatTime(meeting.end)}", style = MaterialTheme.typography.labelSmall)
+                                            if (meeting.room.isNotBlank()) Text(meeting.room, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+
                 if (online.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Text("Asignaturas en línea", style = MaterialTheme.typography.titleSmall)
