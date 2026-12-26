@@ -39,15 +39,21 @@ private fun HorarioFacilApp() {
     var careerFilter by remember { mutableStateOf("Todas") }
     var campusFilter by remember { mutableStateOf("Todas") }
     var semesterFilter by remember { mutableStateOf("Todos") }
+    var planFilter by remember { mutableStateOf("Todos") }
+    var jornadaFilter by remember { mutableStateOf("Todas") }
     var status by remember { mutableStateOf("Importa el Excel de oferta académica para comenzar.") }
     var loading by remember { mutableStateOf(false) }
     val careerOptions = listOf("Todas") + sections.map { it.career }.filter { it.isNotBlank() }.distinct().sorted()
     val campusOptions = listOf("Todas") + sections.map { it.campus }.filter { it.isNotBlank() }.distinct().sorted()
     val semesterOptions = listOf("Todos") + sections.map { it.semester }.filter { it.isNotBlank() }.distinct().sorted()
+    val planOptions = listOf("Todos") + sections.map { it.plan }.filter { it.isNotBlank() }.distinct().sorted()
+    val jornadaOptions = listOf("Todas") + sections.map { it.jornada }.filter { it.isNotBlank() }.distinct().sorted()
     val filteredSections = sections.filter {
         (careerFilter == "Todas" || it.career == careerFilter) &&
         (campusFilter == "Todas" || it.campus == campusFilter) &&
-        (semesterFilter == "Todos" || it.semester == semesterFilter)
+        (semesterFilter == "Todos" || it.semester == semesterFilter) &&
+        (planFilter == "Todos" || it.plan == planFilter) &&
+        (jornadaFilter == "Todas" || it.jornada == jornadaFilter)
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -63,6 +69,8 @@ private fun HorarioFacilApp() {
                     careerFilter = "Todas"
                     campusFilter = "Todas"
                     semesterFilter = "Todos"
+                    planFilter = "Todos"
+                    jornadaFilter = "Todas"
                     status = "Se detectaron ${result.sections.size} secciones de ${result.sections.map { it.code }.distinct().size} asignaturas."
                 } catch (e: Exception) {
                     sections = emptyList()
@@ -88,7 +96,7 @@ private fun HorarioFacilApp() {
                             }
                             fileName?.let { Text("Seleccionado: $it") }
                             if (fileName != null) OutlinedButton(onClick = {
-                                fileName = null; sections = emptyList(); selectedCodes = emptySet(); schedules = emptyList(); selectedSchedule = null; careerFilter = "Todas"; campusFilter = "Todas"; semesterFilter = "Todos"
+                                fileName = null; sections = emptyList(); selectedCodes = emptySet(); schedules = emptyList(); selectedSchedule = null; careerFilter = "Todas"; campusFilter = "Todas"; semesterFilter = "Todos"; planFilter = "Todos"; jornadaFilter = "Todas"
                                 status = "Archivo quitado. Puedes cargar otro Excel."
                             }, modifier = Modifier.fillMaxWidth()) { Text("Quitar Excel y sus datos") }
                         }
@@ -99,6 +107,8 @@ private fun HorarioFacilApp() {
                     if (careerOptions.size > 1) item { FilterDropdown("Carrera", careerFilter, careerOptions) { careerFilter = it; schedules = emptyList(); selectedSchedule = null } }
                     if (campusOptions.size > 1) item { FilterDropdown("Sede", campusFilter, campusOptions) { campusFilter = it; schedules = emptyList(); selectedSchedule = null } }
                     if (semesterOptions.size > 1) item { FilterDropdown("Nivel / semestre", semesterFilter, semesterOptions) { semesterFilter = it; schedules = emptyList(); selectedSchedule = null } }
+                    if (planOptions.size > 1) item { FilterDropdown("Plan de estudios", planFilter, planOptions) { planFilter = it; schedules = emptyList(); selectedSchedule = null } }
+                    if (jornadaOptions.size > 1) item { FilterDropdown("Jornada", jornadaFilter, jornadaOptions) { jornadaFilter = it; schedules = emptyList(); selectedSchedule = null } }
                     item { Text("3. Selecciona las asignaturas (${filteredSections.map { it.code }.distinct().size} disponibles)", style = MaterialTheme.typography.titleLarge) }
                     items(filteredSections.map { it.code to it.name }.distinctBy { it.first }) { item ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
