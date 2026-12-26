@@ -15,8 +15,8 @@ class HorarioViewModel : ViewModel() {
         set(value) { uiState = uiState.copy(fileName = value) }
     var sections: List<CourseSection> get() = uiState.sections
         set(value) { uiState = uiState.copy(sections = value) }
-    var selectedCodes: Set<String> get() = uiState.selectedCodes
-        set(value) { uiState = uiState.copy(selectedCodes = value) }
+    var selectedCourseKeys: Set<String> get() = uiState.selectedCourseKeys
+        set(value) { uiState = uiState.copy(selectedCourseKeys = value) }
     var schedules: List<Schedule> get() = uiState.schedules
         set(value) { uiState = uiState.copy(schedules = value) }
     var selectedSchedule: Schedule? get() = uiState.selectedSchedule
@@ -29,8 +29,6 @@ class HorarioViewModel : ViewModel() {
         set(value) { uiState = uiState.copy(campusFilter = value) }
     var semesterFilter: String get() = uiState.semesterFilter
         set(value) { uiState = uiState.copy(semesterFilter = value) }
-    var planFilter: String get() = uiState.planFilter
-        set(value) { uiState = uiState.copy(planFilter = value) }
     var jornadaFilter: String get() = uiState.jornadaFilter
         set(value) { uiState = uiState.copy(jornadaFilter = value) }
     var yearFilter: String get() = uiState.yearFilter
