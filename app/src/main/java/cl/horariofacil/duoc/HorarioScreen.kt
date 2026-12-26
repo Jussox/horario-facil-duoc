@@ -102,11 +102,11 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                     item { Text("2. Filtra tu oferta académica", style = MaterialTheme.typography.titleLarge) }
                     if (careerOptions.size > 1) item { FilterDropdown("Carrera", careerFilter, careerOptions) { careerFilter = it; campusFilter = "Todas"; jornadaFilter = "Todas"; yearFilter = "Todos"; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
                     if (campusOptions.size > 1) item { FilterDropdown("Sede", campusFilter, campusOptions) { campusFilter = it; jornadaFilter = "Todas"; yearFilter = "Todos"; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
-                    if (semesterOptions.size > 1) item { FilterDropdown("Nivel / semestre", semesterFilter, semesterOptions) { semesterFilter = it; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
                     if (jornadaOptions.size > 1) item { FilterDropdown("Jornada", jornadaFilter, jornadaOptions) { jornadaFilter = it; yearFilter = "Todos"; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
                     if (yearOptions.size > 1) item { FilterDropdown("Año", yearFilter, yearOptions) { yearFilter = it; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
                     if (periodOptions.size > 1) item { FilterDropdown("Período", periodFilter, periodOptions) { periodFilter = it; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
-                        item { Text("3. Selecciona las asignaturas (${filteredSections.map { it.code }.distinct().size} disponibles)", style = MaterialTheme.typography.titleLarge) }
+                    if (semesterOptions.size > 1) item { FilterDropdown("Nivel / semestre", semesterFilter, semesterOptions) { semesterFilter = it; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
+                        item { Text("3. Selecciona las asignaturas (${filteredSections.distinctBy { it.courseKey }.size} disponibles)", style = MaterialTheme.typography.titleLarge) }
                         items(filteredSections.distinctBy { it.courseKey }) { item ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Checkbox(checked = item.courseKey in selectedCourseKeys, onCheckedChange = { checked ->
