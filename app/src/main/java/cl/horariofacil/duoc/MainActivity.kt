@@ -93,7 +93,7 @@ private fun HorarioFacilApp() {
                     item {
                         Button(onClick = {
                             val chosen = sections.filter { it.code in selectedCodes }
-                            schedules = generateSchedules(chosen, 60)
+                            schedules = generateSchedules(chosen, 100)
                             status = if (schedules.isEmpty()) "No encontramos una combinación sin cruces. Revisa los ramos seleccionados y las secciones disponibles."
                                 else "Encontramos ${schedules.size} alternativas sin cruces."
                         }, enabled = selectedCodes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Generar horarios posibles") }
@@ -126,7 +126,7 @@ private fun HorarioFacilApp() {
 private fun generateSchedules(input: List<CourseSection>, maxResults: Int): List<Schedule> {
     val groups = input.groupBy { it.code }.values.map { it.distinctBy { s -> s.key } }
     if (groups.isEmpty()) return emptyList()
-    val ordered = groups.sortedBy { it.size }
+    val ordered = groups.map { it.shuffled() }.sortedBy { it.size }
     val results = mutableListOf<Schedule>()
     fun search(index: Int, chosen: MutableList<CourseSection>) {
         if (results.size >= maxResults) return
