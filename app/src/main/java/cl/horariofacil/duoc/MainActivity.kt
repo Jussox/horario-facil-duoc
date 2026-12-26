@@ -2,6 +2,7 @@ package cl.horariofacil.duoc
 
 import android.net.Uri
 import android.content.Intent
+import android.provider.OpenableColumns
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -64,7 +65,7 @@ private fun HorarioFacilApp() {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             loading = true
-            fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "Excel seleccionado"
+            fileName = queryFileName(context, uri) ?: "Excel seleccionado"
             schedules = emptyList()
             selectedSchedule = null
             scope.launch {
@@ -322,4 +323,10 @@ private fun FilterDropdown(label: String, selected: String, options: List<String
             }
         }
     }
+}
+
+private fun queryFileName(context: android.content.Context, uri: Uri): String? {
+    return context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    } ?: uri.lastPathSegment?.substringAfterLast('/')
 }
