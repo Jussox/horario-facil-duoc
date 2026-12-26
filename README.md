@@ -8,6 +8,8 @@ Aplicación Android para importar una oferta académica desde Excel, seleccionar
 - Selección de asignaturas.
 - Generación de hasta 100 combinaciones de secciones sin cruces horarios.
 - Ordenamiento de alternativas priorizando menos días de clases y menor amplitud horaria.
+- Vista semanal por día para revisar las clases del horario elegido.
+- Compartir el horario elegido como texto mediante las opciones de Android.
 - El procesamiento del archivo se realiza localmente en el dispositivo.
 
 ## Formato de Excel esperado
@@ -28,6 +30,6 @@ El flujo de GitHub Actions compila el APK de depuración y lo publica como artef
 
 ## Limitaciones pendientes
 - Validar el lector con un Excel real de oferta académica.
-- Incorporar una vista semanal tipo calendario para visualizar bloques de clases de un vistazo.
-- Añadir exportación/compartir horario.
+- Incorporar una vista semanal tipo calendario con bloques visuales en una grilla horaria.
+- Añadir exportación del horario a PDF o imagen.
 - Probar instalación y funcionamiento en dispositivos Android reales.
