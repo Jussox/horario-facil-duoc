@@ -5,6 +5,9 @@ import android.content.Intent
 import android.provider.OpenableColumns
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,30 +25,51 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { HorarioFacilApp() }
+        val state = ViewModelProvider(this)[HorarioViewModel::class.java]
+        setContent { HorarioFacilApp(state) }
     }
+}
+
+/** Mantiene los datos y la selección mientras Android recrea la Activity (por ejemplo, al girar el teléfono). */
+class HorarioViewModel : ViewModel() {
+    var fileName by mutableStateOf<String?>(null)
+    var sections by mutableStateOf<List<CourseSection>>(emptyList())
+    var selectedCodes by mutableStateOf(setOf<String>())
+    var schedules by mutableStateOf<List<Schedule>>(emptyList())
+    var selectedSchedule by mutableStateOf<Schedule?>(null)
+    var editingSection by mutableStateOf<CourseSection?>(null)
+    var careerFilter by mutableStateOf("Todas")
+    var campusFilter by mutableStateOf("Todas")
+    var semesterFilter by mutableStateOf("Todos")
+    var planFilter by mutableStateOf("Todos")
+    var jornadaFilter by mutableStateOf("Todas")
+    var yearFilter by mutableStateOf("Todos")
+    var periodFilter by mutableStateOf("Todos")
+    var status by mutableStateOf("Importa el Excel de oferta académica para comenzar.")
+    var loading by mutableStateOf(false)
+    val scope = viewModelScope
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HorarioFacilApp() {
+private fun HorarioFacilApp(state: HorarioViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = rememberCoroutineScope()
-    var fileName by remember { mutableStateOf<String?>(null) }
-    var sections by remember { mutableStateOf<List<CourseSection>>(emptyList()) }
-    var selectedCodes by remember { mutableStateOf(setOf<String>()) }
-    var schedules by remember { mutableStateOf<List<Schedule>>(emptyList()) }
-    var selectedSchedule by remember { mutableStateOf<Schedule?>(null) }
-    var editingSection by remember { mutableStateOf<CourseSection?>(null) }
-    var careerFilter by remember { mutableStateOf("Todas") }
-    var campusFilter by remember { mutableStateOf("Todas") }
-    var semesterFilter by remember { mutableStateOf("Todos") }
-    var planFilter by remember { mutableStateOf("Todos") }
-    var jornadaFilter by remember { mutableStateOf("Todas") }
-    var yearFilter by remember { mutableStateOf("Todos") }
-    var periodFilter by remember { mutableStateOf("Todos") }
-    var status by remember { mutableStateOf("Importa el Excel de oferta académica para comenzar.") }
-    var loading by remember { mutableStateOf(false) }
+    val scope = state.scope
+    var fileName by state::fileName
+    var sections by state::sections
+    var selectedCodes by state::selectedCodes
+    var schedules by state::schedules
+    var selectedSchedule by state::selectedSchedule
+    var editingSection by state::editingSection
+    var careerFilter by state::careerFilter
+    var campusFilter by state::campusFilter
+    var semesterFilter by state::semesterFilter
+    var planFilter by state::planFilter
+    var jornadaFilter by state::jornadaFilter
+    var yearFilter by state::yearFilter
+    var periodFilter by state::periodFilter
+    var status by state::status
+    var loading by state::loading
     val careerOptions = listOf("Todas") + sections.map { it.career }.filter { it.isNotBlank() }.distinct().sorted()
     val campusOptions = listOf("Todas") + sections.map { it.campus }.filter { it.isNotBlank() }.distinct().sorted()
     val semesterOptions = listOf("Todos") + sections.map { it.semester }.filter { it.isNotBlank() }.distinct().sorted() + if (sections.any { it.semester.isBlank() }) listOf("Sin nivel") else emptyList()
