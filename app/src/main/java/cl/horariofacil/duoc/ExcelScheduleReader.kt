@@ -87,12 +87,12 @@ object ExcelScheduleReader {
         return when {
             value.startsWith("lun") -> 1
             value.startsWith("mar") -> 2
-            value.startsWith("mie") -> 3
+            (value.startsWith("mie") || value.startsWith("mié")) -> 3
             value.startsWith("jue") -> 4
             value.startsWith("vie") -> 5
-            value.startsWith("sab") -> 6
+            (value.startsWith("sab") || value.startsWith("sáb")) -> 6
             value.startsWith("dom") -> 7
-            value.contains("online") || value.contains("linea") -> 8
+            value.contains("online") || value.contains("linea") || value.contains("línea") -> 8
             else -> raw.toIntOrNull()?.takeIf { it in 1..7 }
         }
     }
