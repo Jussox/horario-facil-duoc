@@ -22,34 +22,33 @@ fun HorarioFacilApp(state: HorarioViewModel) {
     val scope = state.scope
     var fileName by state::fileName
     var sections by state::sections
-    var selectedCodes by state::selectedCodes
+    var selectedCourseKeys by state::selectedCourseKeys
     var schedules by state::schedules
     var selectedSchedule by state::selectedSchedule
     var editingSection by state::editingSection
     var careerFilter by state::careerFilter
     var campusFilter by state::campusFilter
     var semesterFilter by state::semesterFilter
-    var planFilter by state::planFilter
     var jornadaFilter by state::jornadaFilter
     var yearFilter by state::yearFilter
     var periodFilter by state::periodFilter
     var status by state::status
     var loading by state::loading
+    // Cada lista depende de los filtros anteriores; el plan se conserva como dato de cada ramo.
     val careerOptions = listOf("Todas") + sections.map { it.career }.filter { it.isNotBlank() }.distinct().sorted()
-    val campusOptions = listOf("Todas") + sections.map { it.campus }.filter { it.isNotBlank() }.distinct().sorted()
-    val semesterOptions = listOf("Todos") + sections.map { it.semester }.filter { it.isNotBlank() }.distinct().sorted() + if (sections.any { it.semester.isBlank() }) listOf("Sin nivel") else emptyList()
-    val planOptions = listOf("Todos") + sections.map { it.plan }.filter { it.isNotBlank() }.distinct().sorted()
-    val jornadaOptions = listOf("Todas") + sections.map { it.jornada }.filter { it.isNotBlank() }.distinct().sorted()
-    val yearOptions = listOf("Todos") + sections.map { it.year }.filter { it.isNotBlank() }.distinct().sorted()
-    val periodOptions = listOf("Todos") + sections.map { it.period }.filter { it.isNotBlank() }.distinct().sorted()
-    val filteredSections = sections.filter {
-        (careerFilter == "Todas" || it.career == careerFilter) &&
-        (campusFilter == "Todas" || it.campus == campusFilter) &&
-        (semesterFilter == "Todos" || (semesterFilter == "Sin nivel" && it.semester.isBlank()) || it.semester == semesterFilter) &&
-        (planFilter == "Todos" || it.plan == planFilter) &&
-        (jornadaFilter == "Todas" || it.jornada == jornadaFilter) &&
-        (yearFilter == "Todos" || it.year == yearFilter) &&
-        (periodFilter == "Todos" || it.period == periodFilter)
+    val byCareer = sections.filter { careerFilter == "Todas" || it.career == careerFilter }
+    val campusOptions = listOf("Todas") + byCareer.map { it.campus }.filter { it.isNotBlank() }.distinct().sorted()
+    val byCampus = byCareer.filter { campusFilter == "Todas" || it.campus == campusFilter }
+    val jornadaOptions = listOf("Todas") + byCampus.map { it.jornada }.filter { it.isNotBlank() }.distinct().sorted()
+    val byJornada = byCampus.filter { jornadaFilter == "Todas" || it.jornada == jornadaFilter }
+    val yearOptions = listOf("Todos") + byJornada.map { it.year }.filter { it.isNotBlank() }.distinct().sorted()
+    val byYear = byJornada.filter { yearFilter == "Todos" || it.year == yearFilter }
+    val periodOptions = listOf("Todos") + byYear.map { it.period }.filter { it.isNotBlank() }.distinct().sorted()
+    val byPeriod = byYear.filter { periodFilter == "Todos" || it.period == periodFilter }
+    val semesterOptions = listOf("Todos") + byPeriod.map { it.semester }.filter { it.isNotBlank() }.distinct().sorted() +
+        if (byPeriod.any { it.semester.isBlank() }) listOf("Sin nivel") else emptyList()
+    val filteredSections = byPeriod.filter {
+        semesterFilter == "Todos" || (semesterFilter == "Sin nivel" && it.semester.isBlank()) || it.semester == semesterFilter
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -61,18 +60,17 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                 try {
                     val result = withContext(Dispatchers.IO) { ExcelScheduleReader.read(context, uri) }
                     sections = result.sections
-                    selectedCodes = result.sections.map { it.code }.toSet()
+                    selectedCourseKeys = emptySet()
                     careerFilter = "Todas"
                     campusFilter = "Todas"
                     semesterFilter = "Todos"
-                    planFilter = "Todos"
                     jornadaFilter = "Todas"
                     yearFilter = "Todos"
                     periodFilter = "Todos"
                     status = "Se detectaron ${result.sections.size} secciones de ${result.sections.map { it.code }.distinct().size} asignaturas."
                 } catch (e: Exception) {
                     sections = emptyList()
-                    selectedCodes = emptySet()
+                    selectedCourseKeys = emptySet()
                     status = e.message ?: "No se pudo leer el Excel."
                 } finally { loading = false }
             }
@@ -94,7 +92,7 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                             }
                             fileName?.let { Text("Seleccionado: $it") }
                             if (fileName != null) OutlinedButton(onClick = {
-                                fileName = null; sections = emptyList(); selectedCodes = emptySet(); schedules = emptyList(); selectedSchedule = null; careerFilter = "Todas"; campusFilter = "Todas"; semesterFilter = "Todos"; planFilter = "Todos"; jornadaFilter = "Todas"; yearFilter = "Todos"; periodFilter = "Todos"
+                                fileName = null; sections = emptyList(); selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null; careerFilter = "Todas"; campusFilter = "Todas"; semesterFilter = "Todos"; jornadaFilter = "Todas"; yearFilter = "Todos"; periodFilter = "Todos"
                                 status = "Archivo quitado. Puedes cargar otro Excel."
                             }, modifier = Modifier.fillMaxWidth()) { Text("Quitar Excel y sus datos") }
                         }
@@ -102,33 +100,24 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                 }
                 if (sections.isNotEmpty()) {
                     item { Text("2. Filtra tu oferta académica", style = MaterialTheme.typography.titleLarge) }
-                    if (careerOptions.size > 1) item { FilterDropdown("Carrera", careerFilter, careerOptions) { careerFilter = it; schedules = emptyList(); selectedSchedule = null } }
-                    if (campusOptions.size > 1) item { FilterDropdown("Sede", campusFilter, campusOptions) { campusFilter = it; schedules = emptyList(); selectedSchedule = null } }
-                    if (semesterOptions.size > 1) item { FilterDropdown("Nivel / semestre", semesterFilter, semesterOptions) { semesterFilter = it; schedules = emptyList(); selectedSchedule = null } }
-                    if (planOptions.size > 1) item { FilterDropdown("Plan de estudios", planFilter, planOptions) { planFilter = it; schedules = emptyList(); selectedSchedule = null } }
-                    if (jornadaOptions.size > 1) item { FilterDropdown("Jornada", jornadaFilter, jornadaOptions) { jornadaFilter = it; schedules = emptyList(); selectedSchedule = null } }
-                    if (yearOptions.size > 1) item { FilterDropdown("Año", yearFilter, yearOptions) { yearFilter = it; schedules = emptyList(); selectedSchedule = null } }
-                    if (periodOptions.size > 1) item { FilterDropdown("Período", periodFilter, periodOptions) { periodFilter = it; schedules = emptyList(); selectedSchedule = null } }
-                    if (planOptions.size > 1 && planFilter == "Todos") {
-                        item {
-                            Text(
-                                "Selecciona un plan de estudios para ver únicamente sus asignaturas. Si dejas «Todos», se mezclarán ramos de planes distintos.",
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    } else {
+                    if (careerOptions.size > 1) item { FilterDropdown("Carrera", careerFilter, careerOptions) { careerFilter = it; campusFilter = "Todas"; jornadaFilter = "Todas"; yearFilter = "Todos"; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
+                    if (campusOptions.size > 1) item { FilterDropdown("Sede", campusFilter, campusOptions) { campusFilter = it; jornadaFilter = "Todas"; yearFilter = "Todos"; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
+                    if (semesterOptions.size > 1) item { FilterDropdown("Nivel / semestre", semesterFilter, semesterOptions) { semesterFilter = it; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
+                    if (jornadaOptions.size > 1) item { FilterDropdown("Jornada", jornadaFilter, jornadaOptions) { jornadaFilter = it; yearFilter = "Todos"; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
+                    if (yearOptions.size > 1) item { FilterDropdown("Año", yearFilter, yearOptions) { yearFilter = it; periodFilter = "Todos"; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
+                    if (periodOptions.size > 1) item { FilterDropdown("Período", periodFilter, periodOptions) { periodFilter = it; semesterFilter = "Todos"; selectedCourseKeys = emptySet(); schedules = emptyList(); selectedSchedule = null } }
                         item { Text("3. Selecciona las asignaturas (${filteredSections.map { it.code }.distinct().size} disponibles)", style = MaterialTheme.typography.titleLarge) }
-                        items(filteredSections.map { it.code to it.name }.distinctBy { it.first }) { item ->
+                        items(filteredSections.distinctBy { it.courseKey }) { item ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Checkbox(checked = item.first in selectedCodes, onCheckedChange = { checked ->
-                                    selectedCodes = if (checked) selectedCodes + item.first else selectedCodes - item.first
+                                Checkbox(checked = item.courseKey in selectedCourseKeys, onCheckedChange = { checked ->
+                                    selectedCourseKeys = if (checked) selectedCourseKeys + item.courseKey else selectedCourseKeys - item.courseKey
                                     schedules = emptyList()
                                     selectedSchedule = null
                                 })
                                 Column(Modifier.weight(1f)) {
-                                    Text(item.second, style = MaterialTheme.typography.bodyLarge)
-                                    Text(item.first, style = MaterialTheme.typography.bodySmall)
+                                    Text(item.name, style = MaterialTheme.typography.bodyLarge)
+                                    Text("Sigla: ${item.code} · Plan: ${item.plan.ifBlank { "No informado" }}", style = MaterialTheme.typography.bodySmall)
+                                    if (item.semester.isNotBlank()) Text("Nivel: ${item.semester}", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -138,7 +127,6 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                                     careerOptions.size > 1 && careerFilter == "Todas" -> "Selecciona tu carrera antes de generar horarios."
                                     campusOptions.size > 1 && campusFilter == "Todas" -> "Selecciona una sede antes de generar horarios."
                                     semesterOptions.size > 1 && semesterFilter == "Todos" -> "Selecciona el nivel o semestre que cursarás."
-                                    planOptions.size > 1 && planFilter == "Todos" -> "Selecciona tu plan de estudios."
                                     jornadaOptions.size > 1 && jornadaFilter == "Todas" -> "Selecciona tu jornada (diurna o vespertina)."
                                     yearOptions.size > 1 && yearFilter == "Todos" -> "Selecciona el año de la oferta."
                                     periodOptions.size > 1 && periodFilter == "Todos" -> "Selecciona el período de la oferta."
@@ -149,15 +137,14 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                                     schedules = emptyList()
                                     selectedSchedule = null
                                 } else {
-                                    val chosen = filteredSections.filter { it.code in selectedCodes }
+                                    val chosen = filteredSections.filter { it.courseKey in selectedCourseKeys }
                                     schedules = generateSchedules(chosen, 100)
                                     selectedSchedule = schedules.firstOrNull()
                                     status = if (schedules.isEmpty()) "No encontramos una combinación sin cruces. Revisa los ramos seleccionados y las secciones disponibles."
                                         else "Encontramos ${schedules.size} alternativas sin cruces."
                                 }
-                            }, enabled = selectedCodes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Generar horarios posibles") }
+                            }, enabled = selectedCourseKeys.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Generar horarios posibles") }
                         }
-                    }
                 }
                 if (schedules.isNotEmpty()) {
                     item { Text("3. Tus alternativas", style = MaterialTheme.typography.titleLarge) }
@@ -198,9 +185,9 @@ fun HorarioFacilApp(state: HorarioViewModel) {
                         title = { Text("Cambiar sección") },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                sections.filter { it.code == target.code }.forEach { option ->
+                                sections.filter { it.courseKey == target.courseKey }.forEach { option ->
                                     TextButton(onClick = {
-                                        val others = selectedSchedule!!.sections.filterNot { it.code == target.code }
+                                        val others = selectedSchedule!!.sections.filterNot { it.courseKey == target.courseKey }
                                         val conflict = others.any { other ->
                                             other.meetings.any { a -> option.meetings.any { b -> meetingsConflict(a, b) } }
                                         }
