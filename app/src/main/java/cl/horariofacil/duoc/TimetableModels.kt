@@ -15,7 +15,8 @@ data class CourseSection(
     val period: String = "",
     val subjectType: String = ""
 ) {
-    val key: String get() = "$code-$section-$career-$campus-$plan-$jornada-$year-$period"
+    val courseKey: String get() = listOf(code, name, career, campus, plan, jornada, year, period, semester).joinToString("|")
+    val key: String get() = "$courseKey-$section"
 }
 data class Schedule(val sections: List<CourseSection>) {
     val daysWithClasses: Int get() = sections.flatMap { it.meetings }.filter { it.day in 1..7 }.map { it.day }.distinct().size
