@@ -11,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
@@ -25,7 +24,7 @@ private val courseColors = listOf(
 fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
     var selected by remember { mutableStateOf<Pair<CourseSection, Meeting>?>(null) }
     val weekdays = (1..7).toList()
-    val meetings = schedule.sections.flatMap { section -> section.meetings.filter { it.day in 1..6 }.map { section to it } }
+    val meetings = schedule.sections.flatMap { section -> section.meetings.filter { it.day in 1..7 }.map { section to it } }
     val online = schedule.sections.flatMap { section -> section.meetings.filter { it.day == 8 }.map { section to it } }
     val start = ((meetings.minOfOrNull { it.second.start } ?: 8 * 60) / 30) * 30
     val end = (((meetings.maxOfOrNull { it.second.end } ?: (start + 60)) + 29) / 30) * 30
@@ -34,7 +33,7 @@ fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
     val timeColumnWidth = 58.dp
     val dayColumnWidth = 116.dp
 
-    // Solo la grilla recibe gestos horizontales. El encabezado sigue su mismo valor.
+    // El encabezado y la grilla comparten exactamente el mismo estado horizontal.
     val horizontalScrollState = rememberScrollState()
     val verticalScrollState = rememberScrollState()
 
@@ -57,8 +56,7 @@ fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
 
-                // Hora fija. El encabezado de días se desplaza visualmente con la grilla,
-                // pero no tiene un segundo horizontalScroll que compita por los gestos.
+                // La columna Hora queda fija; los siete días usan el mismo scroll que los bloques.
                 Row(Modifier.fillMaxWidth()) {
                     Box(
                         Modifier.width(timeColumnWidth).height(42.dp),
@@ -66,26 +64,22 @@ fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
                     ) {
                         Text("Hora", style = MaterialTheme.typography.labelSmall)
                     }
-                    Box(
-                        Modifier.weight(1f).height(42.dp).clipToBounds()
+                    Row(
+                        Modifier.weight(1f).height(42.dp)
+                            .horizontalScroll(horizontalScrollState, enabled = false)
                     ) {
-                        Row(
-                            Modifier.width(dayColumnWidth * weekdays.size).graphicsLayer { translationX = -horizontalScrollState.value.toFloat() }
-                        ) {
-                            weekdays.forEach { day ->
-                                Box(
-                                    Modifier.width(dayColumnWidth).height(42.dp),
-                                    contentAlignment = androidx.compose.ui.Alignment.Center
-                                ) {
-                                    Text(dayName(day), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                                }
+                        weekdays.forEach { day ->
+                            Box(
+                                Modifier.width(dayColumnWidth).height(42.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.Center
+                            ) {
+                                Text(dayName(day), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             }
                         }
                     }
                 }
 
                 // Un único desplazamiento vertical mueve horas y bloques juntos.
-                // La columna Hora queda fuera del desplazamiento horizontal.
                 Row(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(verticalScrollState)
                 ) {
