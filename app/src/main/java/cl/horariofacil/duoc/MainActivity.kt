@@ -1,6 +1,7 @@
 package cl.horariofacil.duoc
 
 import android.net.Uri
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -164,6 +165,55 @@ private fun HorarioFacilApp() {
                         },
                         confirmButton = { TextButton(onClick = { editingSection = null }) { Text("Cerrar") } }
                     )
+                    }
+                }
+
+                if (selectedSchedule != null) {
+                    item { Text("5. Vista semanal", style = MaterialTheme.typography.titleLarge) }
+                    item {
+                        Button(onClick = {
+                            val chosen = selectedSchedule!!
+                            val body = buildString {
+                                appendLine("Mi horario · Horario Fácil Duoc UC")
+                                appendLine()
+                                chosen.sections.sortedBy { it.name }.forEach { section ->
+                                    appendLine("${section.name} (${section.code}) · Sección ${section.section}")
+                                    section.meetings.sortedWith(compareBy<Meeting> { it.day }.thenBy { it.start }).forEach { meeting ->
+                                        appendLine("  ${dayName(meeting.day)} ${formatTime(meeting.start)}–${formatTime(meeting.end)}" +
+                                            if (meeting.room.isNotBlank()) " · Sala ${meeting.room}" else "")
+                                    }
+                                    appendLine()
+                                }
+                                appendLine("Generado con Horario Fácil · Duoc UC")
+                            }
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "Mi horario Duoc UC")
+                                putExtra(Intent.EXTRA_TEXT, body)
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, "Compartir horario"))
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Compartir horario") }
+                    }
+                    items((1..6).toList()) { day ->
+                        val meetings = selectedSchedule!!.sections.flatMap { section ->
+                            section.meetings.filter { it.day == day }.map { section to it }
+                        }.sortedBy { it.second.start }
+                        if (meetings.isNotEmpty()) {
+                            Card {
+                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(dayName(day), style = MaterialTheme.typography.titleMedium)
+                                    meetings.forEach { (section, meeting) ->
+                                        HorizontalDivider()
+                                        Text("${formatTime(meeting.start)}–${formatTime(meeting.end)}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                                        Text(section.name, style = MaterialTheme.typography.bodyLarge)
+                                        Text("Sección ${section.section}" +
+                                            if (meeting.room.isNotBlank()) " · Sala ${meeting.room}" else "",
+                                            style = MaterialTheme.typography.bodySmall)
+                                        if (meeting.teacher.isNotBlank()) Text(meeting.teacher, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 item { Text(status, style = MaterialTheme.typography.bodyMedium) }
