@@ -18,7 +18,7 @@ data class CourseSection(
     val key: String get() = "$code-$section-$career-$campus"
 }
 data class Schedule(val sections: List<CourseSection>) {
-    val daysWithClasses: Int get() = sections.flatMap { it.meetings }.map { it.day }.distinct().size
+    val daysWithClasses: Int get() = sections.flatMap { it.meetings }.filter { it.day in 1..7 }.map { it.day }.distinct().size
     val firstClass: Int get() = sections.flatMap { it.meetings }.filter { it.day in 1..7 }.minOfOrNull { it.start } ?: 0
     val lastClass: Int get() = sections.flatMap { it.meetings }.filter { it.day in 1..7 }.maxOfOrNull { it.end } ?: 0
 }
