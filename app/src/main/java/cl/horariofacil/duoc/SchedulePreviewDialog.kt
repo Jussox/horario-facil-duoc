@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clipToBounds
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
@@ -32,7 +35,7 @@ fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
     val timeColumnWidth = 58.dp
     val dayColumnWidth = 116.dp
 
-    // Un único estado horizontal mantiene sincronizados los encabezados y las asignaturas.
+    // Solo la grilla recibe gestos horizontales. El encabezado sigue su mismo valor.
     val horizontalScrollState = rememberScrollState()
     val verticalScrollState = rememberScrollState()
 
@@ -55,7 +58,8 @@ fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
 
-                // La hora queda fuera del desplazamiento horizontal.
+                // Hora fija. El encabezado de días se desplaza visualmente con la grilla,
+                // pero no tiene un segundo horizontalScroll que compita por los gestos.
                 Row(Modifier.fillMaxWidth()) {
                     Box(
                         Modifier.width(timeColumnWidth).height(42.dp),
@@ -63,20 +67,29 @@ fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
                     ) {
                         Text("Hora", style = MaterialTheme.typography.labelSmall)
                     }
-                    Row(Modifier.horizontalScroll(horizontalScrollState)) {
-                        weekdays.forEach { day ->
-                            Box(
-                                Modifier.width(dayColumnWidth).height(42.dp),
-                                contentAlignment = androidx.compose.ui.Alignment.Center
-                            ) {
-                                Text(dayName(day), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Box(
+                        Modifier.weight(1f).height(42.dp).clipToBounds()
+                    ) {
+                        Row(
+                            Modifier.width(dayColumnWidth * weekdays.size)
+                                .graphicsLayer {
+                                    translationX = -horizontalScrollState.value.toFloat()
+                                }
+                        ) {
+                            weekdays.forEach { day ->
+                                Box(
+                                    Modifier.width(dayColumnWidth).height(42.dp),
+                                    contentAlignment = androidx.compose.ui.Alignment.Center
+                                ) {
+                                    Text(dayName(day), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                }
                             }
                         }
                     }
                 }
 
-                // El scroll vertical mueve la columna de horas y la grilla juntas.
-                // El horizontal solo afecta a los días y sus bloques, no a la hora.
+                // Un único desplazamiento vertical mueve horas y bloques juntos.
+                // La columna Hora queda fuera del desplazamiento horizontal.
                 Row(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(verticalScrollState)
                 ) {
@@ -94,7 +107,7 @@ fun SchedulePreviewDialog(schedule: Schedule, onDismiss: () -> Unit) {
                     }
 
                     Row(
-                        Modifier.height(timelineHeight).horizontalScroll(horizontalScrollState)
+                        Modifier.weight(1f).height(timelineHeight).horizontalScroll(horizontalScrollState)
                     ) {
                         weekdays.forEach { day ->
                             val dayMeetings = meetings.filter { it.second.day == day }
