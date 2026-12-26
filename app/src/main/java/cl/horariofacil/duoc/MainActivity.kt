@@ -120,44 +120,54 @@ private fun HorarioFacilApp() {
                     if (jornadaOptions.size > 1) item { FilterDropdown("Jornada", jornadaFilter, jornadaOptions) { jornadaFilter = it; schedules = emptyList(); selectedSchedule = null } }
                     if (yearOptions.size > 1) item { FilterDropdown("Año", yearFilter, yearOptions) { yearFilter = it; schedules = emptyList(); selectedSchedule = null } }
                     if (periodOptions.size > 1) item { FilterDropdown("Período", periodFilter, periodOptions) { periodFilter = it; schedules = emptyList(); selectedSchedule = null } }
-                    item { Text("3. Selecciona las asignaturas (${filteredSections.map { it.code }.distinct().size} disponibles)", style = MaterialTheme.typography.titleLarge) }
-                    items(filteredSections.map { it.code to it.name }.distinctBy { it.first }) { item ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Checkbox(checked = item.first in selectedCodes, onCheckedChange = { checked ->
-                                selectedCodes = if (checked) selectedCodes + item.first else selectedCodes - item.first
-                                schedules = emptyList()
-                                selectedSchedule = null
-                            })
-                            Column(Modifier.weight(1f)) {
-                                Text(item.second, style = MaterialTheme.typography.bodyLarge)
-                                Text(item.first, style = MaterialTheme.typography.bodySmall)
+                    if (planOptions.size > 1 && planFilter == "Todos") {
+                        item {
+                            Text(
+                                "Selecciona un plan de estudios para ver únicamente sus asignaturas. Si dejas «Todos», se mezclarán ramos de planes distintos.",
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    } else {
+                        item { Text("3. Selecciona las asignaturas (${filteredSections.map { it.code }.distinct().size} disponibles)", style = MaterialTheme.typography.titleLarge) }
+                        items(filteredSections.map { it.code to it.name }.distinctBy { it.first }) { item ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Checkbox(checked = item.first in selectedCodes, onCheckedChange = { checked ->
+                                    selectedCodes = if (checked) selectedCodes + item.first else selectedCodes - item.first
+                                    schedules = emptyList()
+                                    selectedSchedule = null
+                                })
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.second, style = MaterialTheme.typography.bodyLarge)
+                                    Text(item.first, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
-                    }
-                    item {
-                        Button(onClick = {
-                            val missingFilter = when {
-                                careerOptions.size > 1 && careerFilter == "Todas" -> "Selecciona tu carrera antes de generar horarios."
-                                campusOptions.size > 1 && campusFilter == "Todas" -> "Selecciona una sede antes de generar horarios."
-                                semesterOptions.size > 1 && semesterFilter == "Todos" -> "Selecciona el nivel o semestre que cursarás."
-                                planOptions.size > 1 && planFilter == "Todos" -> "Selecciona tu plan de estudios."
-                                jornadaOptions.size > 1 && jornadaFilter == "Todas" -> "Selecciona tu jornada (diurna o vespertina)."
-                                yearOptions.size > 1 && yearFilter == "Todos" -> "Selecciona el año de la oferta."
-                                periodOptions.size > 1 && periodFilter == "Todos" -> "Selecciona el período de la oferta."
-                                else -> null
-                            }
-                            if (missingFilter != null) {
-                                status = missingFilter
-                                schedules = emptyList()
-                                selectedSchedule = null
-                            } else {
-                                val chosen = filteredSections.filter { it.code in selectedCodes }
-                                schedules = generateSchedules(chosen, 100)
-                                selectedSchedule = schedules.firstOrNull()
-                                status = if (schedules.isEmpty()) "No encontramos una combinación sin cruces. Revisa los ramos seleccionados y las secciones disponibles."
-                                    else "Encontramos ${schedules.size} alternativas sin cruces."
-                            }
-                        }, enabled = selectedCodes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Generar horarios posibles") }
+                        item {
+                            Button(onClick = {
+                                val missingFilter = when {
+                                    careerOptions.size > 1 && careerFilter == "Todas" -> "Selecciona tu carrera antes de generar horarios."
+                                    campusOptions.size > 1 && campusFilter == "Todas" -> "Selecciona una sede antes de generar horarios."
+                                    semesterOptions.size > 1 && semesterFilter == "Todos" -> "Selecciona el nivel o semestre que cursarás."
+                                    planOptions.size > 1 && planFilter == "Todos" -> "Selecciona tu plan de estudios."
+                                    jornadaOptions.size > 1 && jornadaFilter == "Todas" -> "Selecciona tu jornada (diurna o vespertina)."
+                                    yearOptions.size > 1 && yearFilter == "Todos" -> "Selecciona el año de la oferta."
+                                    periodOptions.size > 1 && periodFilter == "Todos" -> "Selecciona el período de la oferta."
+                                    else -> null
+                                }
+                                if (missingFilter != null) {
+                                    status = missingFilter
+                                    schedules = emptyList()
+                                    selectedSchedule = null
+                                } else {
+                                    val chosen = filteredSections.filter { it.code in selectedCodes }
+                                    schedules = generateSchedules(chosen, 100)
+                                    selectedSchedule = schedules.firstOrNull()
+                                    status = if (schedules.isEmpty()) "No encontramos una combinación sin cruces. Revisa los ramos seleccionados y las secciones disponibles."
+                                        else "Encontramos ${schedules.size} alternativas sin cruces."
+                                }
+                            }, enabled = selectedCodes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Generar horarios posibles") }
+                        }
                     }
                 }
                 if (schedules.isNotEmpty()) {
