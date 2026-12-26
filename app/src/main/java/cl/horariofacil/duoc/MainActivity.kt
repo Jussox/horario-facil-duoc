@@ -135,11 +135,27 @@ private fun HorarioFacilApp() {
                     }
                     item {
                         Button(onClick = {
-                            val chosen = filteredSections.filter { it.code in selectedCodes }
-                            schedules = generateSchedules(chosen, 100)
-                            selectedSchedule = schedules.firstOrNull()
-                            status = if (schedules.isEmpty()) "No encontramos una combinación sin cruces. Revisa los filtros, ramos seleccionados y secciones disponibles."
-                                else "Encontramos ${schedules.size} alternativas sin cruces."
+                            val missingFilter = when {
+                                careerOptions.size > 1 && careerFilter == "Todas" -> "Selecciona tu carrera antes de generar horarios."
+                                campusOptions.size > 1 && campusFilter == "Todas" -> "Selecciona una sede antes de generar horarios."
+                                semesterOptions.size > 1 && semesterFilter == "Todos" -> "Selecciona el nivel o semestre que cursarás."
+                                planOptions.size > 1 && planFilter == "Todos" -> "Selecciona tu plan de estudios."
+                                jornadaOptions.size > 1 && jornadaFilter == "Todas" -> "Selecciona tu jornada (diurna o vespertina)."
+                                yearOptions.size > 1 && yearFilter == "Todos" -> "Selecciona el año de la oferta."
+                                periodOptions.size > 1 && periodFilter == "Todos" -> "Selecciona el período de la oferta."
+                                else -> null
+                            }
+                            if (missingFilter != null) {
+                                status = missingFilter
+                                schedules = emptyList()
+                                selectedSchedule = null
+                            } else {
+                                val chosen = filteredSections.filter { it.code in selectedCodes }
+                                schedules = generateSchedules(chosen, 100)
+                                selectedSchedule = schedules.firstOrNull()
+                                status = if (schedules.isEmpty()) "No encontramos una combinación sin cruces. Revisa los ramos seleccionados y las secciones disponibles."
+                                    else "Encontramos ${schedules.size} alternativas sin cruces."
+                            }
                         }, enabled = selectedCodes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Generar horarios posibles") }
                     }
                 }
