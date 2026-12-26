@@ -138,7 +138,7 @@ private fun HorarioFacilApp() {
                     items(schedules) { schedule ->
                         Card {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("${schedule.daysWithClasses} días de clases · ${formatTime(schedule.firstClass)}–${formatTime(schedule.lastClass)}", style = MaterialTheme.typography.titleMedium)
+                                Text(if (schedule.firstClass == 0 && schedule.lastClass == 0) "Horario completamente en línea" else "${schedule.daysWithClasses} días de clases · ${formatTime(schedule.firstClass)}–${formatTime(schedule.lastClass)}", style = MaterialTheme.typography.titleMedium)
                                 schedule.sections.forEach { section ->
                                     Text("${section.name} (${section.code}) · Sección ${section.section}")
                                     section.meetings.forEach { m ->
