@@ -33,6 +33,8 @@ private fun HorarioFacilApp() {
     var sections by remember { mutableStateOf<List<CourseSection>>(emptyList()) }
     var selectedCodes by remember { mutableStateOf(setOf<String>()) }
     var schedules by remember { mutableStateOf<List<Schedule>>(emptyList()) }
+    var selectedSchedule by remember { mutableStateOf<Schedule?>(null) }
+    var editingSection by remember { mutableStateOf<CourseSection?>(null) }
     var status by remember { mutableStateOf("Importa el Excel de oferta académica para comenzar.") }
     var loading by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -40,6 +42,7 @@ private fun HorarioFacilApp() {
             loading = true
             fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "Excel seleccionado"
             schedules = emptyList()
+            selectedSchedule = null
             scope.launch {
                 try {
                     val result = withContext(Dispatchers.IO) { ExcelScheduleReader.read(context, uri) }
@@ -70,7 +73,7 @@ private fun HorarioFacilApp() {
                             }
                             fileName?.let { Text("Seleccionado: $it") }
                             if (fileName != null) OutlinedButton(onClick = {
-                                fileName = null; sections = emptyList(); selectedCodes = emptySet(); schedules = emptyList()
+                                fileName = null; sections = emptyList(); selectedCodes = emptySet(); schedules = emptyList(); selectedSchedule = null
                                 status = "Archivo quitado. Puedes cargar otro Excel."
                             }, modifier = Modifier.fillMaxWidth()) { Text("Quitar Excel y sus datos") }
                         }
@@ -83,6 +86,7 @@ private fun HorarioFacilApp() {
                             Checkbox(checked = item.first in selectedCodes, onCheckedChange = { checked ->
                                 selectedCodes = if (checked) selectedCodes + item.first else selectedCodes - item.first
                                 schedules = emptyList()
+                                selectedSchedule = null
                             })
                             Column(Modifier.weight(1f)) {
                                 Text(item.second, style = MaterialTheme.typography.bodyLarge)
@@ -94,6 +98,7 @@ private fun HorarioFacilApp() {
                         Button(onClick = {
                             val chosen = sections.filter { it.code in selectedCodes }
                             schedules = generateSchedules(chosen, 100)
+                            selectedSchedule = schedules.firstOrNull()
                             status = if (schedules.isEmpty()) "No encontramos una combinación sin cruces. Revisa los ramos seleccionados y las secciones disponibles."
                                 else "Encontramos ${schedules.size} alternativas sin cruces."
                         }, enabled = selectedCodes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Generar horarios posibles") }
@@ -112,9 +117,52 @@ private fun HorarioFacilApp() {
                                     }
                                 }
                                 Text("Sin cruces", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                                Button(onClick = { selectedSchedule = schedule }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedSchedule == schedule) "Horario seleccionado" else "Elegir este horario") }
                             }
                         }
                     }
+                }
+
+                if (selectedSchedule != null) {
+                    item { Text("4. Ajustar secciones", style = MaterialTheme.typography.titleLarge) }
+                    items(selectedSchedule!!.sections) { section ->
+                        Card {
+                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                Text(section.name, style = MaterialTheme.typography.titleMedium)
+                                Text("Sección ${section.section}")
+                                OutlinedButton(onClick = { editingSection = section }) { Text("Cambiar sección") }
+                            }
+                        }
+                    }
+                }
+                if (editingSection != null && selectedSchedule != null) {
+                    val target = editingSection!!
+                    AlertDialog(
+                        onDismissRequest = { editingSection = null },
+                        title = { Text("Cambiar sección") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                sections.filter { it.code == target.code }.forEach { option ->
+                                    TextButton(onClick = {
+                                        val others = selectedSchedule!!.sections.filterNot { it.code == target.code }
+                                        val conflict = others.any { other ->
+                                            other.meetings.any { a -> option.meetings.any { b -> meetingsConflict(a, b) } }
+                                        }
+                                        if (conflict) {
+                                            status = "Esa sección tiene un cruce con otra asignatura."
+                                        } else {
+                                            selectedSchedule = Schedule(others + option)
+                                            status = "Sección actualizada sin cruces."
+                                        }
+                                        editingSection = null
+                                    }) {
+                                        Text("Sección ${option.section} · " + option.meetings.joinToString { "${dayName(it.day)} ${formatTime(it.start)}" })
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { editingSection = null }) { Text("Cerrar") } }
+                    )
                 }
                 item { Text(status, style = MaterialTheme.typography.bodyMedium) }
                 item { Text("Los Excel se procesan en el dispositivo. Al quitar el archivo se descartan los datos cargados; no se crea un historial.", style = MaterialTheme.typography.bodySmall) }
