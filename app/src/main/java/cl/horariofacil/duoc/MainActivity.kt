@@ -36,8 +36,19 @@ private fun HorarioFacilApp() {
     var schedules by remember { mutableStateOf<List<Schedule>>(emptyList()) }
     var selectedSchedule by remember { mutableStateOf<Schedule?>(null) }
     var editingSection by remember { mutableStateOf<CourseSection?>(null) }
+    var careerFilter by remember { mutableStateOf("Todas") }
+    var campusFilter by remember { mutableStateOf("Todas") }
+    var semesterFilter by remember { mutableStateOf("Todos") }
     var status by remember { mutableStateOf("Importa el Excel de oferta académica para comenzar.") }
     var loading by remember { mutableStateOf(false) }
+    val careerOptions = listOf("Todas") + sections.map { it.career }.filter { it.isNotBlank() }.distinct().sorted()
+    val campusOptions = listOf("Todas") + sections.map { it.campus }.filter { it.isNotBlank() }.distinct().sorted()
+    val semesterOptions = listOf("Todos") + sections.map { it.semester }.filter { it.isNotBlank() }.distinct().sorted()
+    val filteredSections = sections.filter {
+        (careerFilter == "Todas" || it.career == careerFilter) &&
+        (campusFilter == "Todas" || it.campus == campusFilter) &&
+        (semesterFilter == "Todos" || it.semester == semesterFilter)
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             loading = true
@@ -49,6 +60,9 @@ private fun HorarioFacilApp() {
                     val result = withContext(Dispatchers.IO) { ExcelScheduleReader.read(context, uri) }
                     sections = result.sections
                     selectedCodes = result.sections.map { it.code }.toSet()
+                    careerFilter = "Todas"
+                    campusFilter = "Todas"
+                    semesterFilter = "Todos"
                     status = "Se detectaron ${result.sections.size} secciones de ${result.sections.map { it.code }.distinct().size} asignaturas."
                 } catch (e: Exception) {
                     sections = emptyList()
@@ -74,15 +88,19 @@ private fun HorarioFacilApp() {
                             }
                             fileName?.let { Text("Seleccionado: $it") }
                             if (fileName != null) OutlinedButton(onClick = {
-                                fileName = null; sections = emptyList(); selectedCodes = emptySet(); schedules = emptyList(); selectedSchedule = null
+                                fileName = null; sections = emptyList(); selectedCodes = emptySet(); schedules = emptyList(); selectedSchedule = null; careerFilter = "Todas"; campusFilter = "Todas"; semesterFilter = "Todos"
                                 status = "Archivo quitado. Puedes cargar otro Excel."
                             }, modifier = Modifier.fillMaxWidth()) { Text("Quitar Excel y sus datos") }
                         }
                     }
                 }
                 if (sections.isNotEmpty()) {
-                    item { Text("2. Selecciona las asignaturas", style = MaterialTheme.typography.titleLarge) }
-                    items(sections.map { it.code to it.name }.distinctBy { it.first }) { item ->
+                    item { Text("2. Filtra tu oferta académica", style = MaterialTheme.typography.titleLarge) }
+                    if (careerOptions.size > 1) item { FilterDropdown("Carrera", careerFilter, careerOptions) { careerFilter = it; schedules = emptyList(); selectedSchedule = null } }
+                    if (campusOptions.size > 1) item { FilterDropdown("Sede", campusFilter, campusOptions) { campusFilter = it; schedules = emptyList(); selectedSchedule = null } }
+                    if (semesterOptions.size > 1) item { FilterDropdown("Nivel / semestre", semesterFilter, semesterOptions) { semesterFilter = it; schedules = emptyList(); selectedSchedule = null } }
+                    item { Text("3. Selecciona las asignaturas (${filteredSections.map { it.code }.distinct().size} disponibles)", style = MaterialTheme.typography.titleLarge) }
+                    items(filteredSections.map { it.code to it.name }.distinctBy { it.first }) { item ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Checkbox(checked = item.first in selectedCodes, onCheckedChange = { checked ->
                                 selectedCodes = if (checked) selectedCodes + item.first else selectedCodes - item.first
@@ -97,10 +115,10 @@ private fun HorarioFacilApp() {
                     }
                     item {
                         Button(onClick = {
-                            val chosen = sections.filter { it.code in selectedCodes }
+                            val chosen = filteredSections.filter { it.code in selectedCodes }
                             schedules = generateSchedules(chosen, 100)
                             selectedSchedule = schedules.firstOrNull()
-                            status = if (schedules.isEmpty()) "No encontramos una combinación sin cruces. Revisa los ramos seleccionados y las secciones disponibles."
+                            status = if (schedules.isEmpty()) "No encontramos una combinación sin cruces. Revisa los filtros, ramos seleccionados y secciones disponibles."
                                 else "Encontramos ${schedules.size} alternativas sin cruces."
                         }, enabled = selectedCodes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Generar horarios posibles") }
                     }
@@ -247,3 +265,25 @@ private fun generateSchedules(input: List<CourseSection>, maxResults: Int): List
 }
 private fun formatTime(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
 private fun dayName(day: Int) = listOf("", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo", "Online").getOrElse(day) { "Día $day" }
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterDropdown(label: String, selected: String, options: List<String>, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
+        OutlinedTextField(
+            value = selected,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.menuAnchor().fillMaxWidth()
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(text = { Text(option) }, onClick = { onSelect(option); expanded = false })
+            }
+        }
+    }
+}
