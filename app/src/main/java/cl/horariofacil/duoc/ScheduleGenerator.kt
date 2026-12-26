@@ -1,7 +1,7 @@
 package cl.horariofacil.duoc
 
 fun generateSchedules(input: List<CourseSection>, maxResults: Int): List<Schedule> {
-    val groups = input.groupBy { it.code }.values.map { it.distinctBy { s -> s.key } }
+    val groups = input.groupBy { it.courseKey }.values.map { it.distinctBy { s -> s.key } }
     if (groups.isEmpty()) return emptyList()
     val ordered = groups.sortedBy { it.size }
     val results = mutableListOf<Schedule>()
