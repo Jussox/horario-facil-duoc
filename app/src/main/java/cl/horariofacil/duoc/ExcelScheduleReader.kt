@@ -94,7 +94,8 @@ object ExcelScheduleReader {
                             val end = parseMinutes(v("end"))
                             if (start != null && end != null && end > start) listOf(start to end) else emptyList()
                         }
-                        if (days.isEmpty() || ranges.isEmpty()) continue
+                        val effectiveRanges = if (days.contains(8) && ranges.isEmpty()) listOf(0 to 0) else ranges
+                        if (days.isEmpty() || effectiveRanges.isEmpty()) continue
 
                         val info = CourseInfo(
                             code, name, section, v("semester"), v("career"), v("campus"), v("plan"),
