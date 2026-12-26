@@ -194,7 +194,7 @@ private fun HorarioFacilApp() {
                             context.startActivity(Intent.createChooser(sendIntent, "Compartir horario"))
                         }, modifier = Modifier.fillMaxWidth()) { Text("Compartir horario") }
                     }
-                    items((1..6).toList()) { day ->
+                    items((1..8).toList()) { day ->
                         val meetings = selectedSchedule!!.sections.flatMap { section ->
                             section.meetings.filter { it.day == day }.map { section to it }
                         }.sortedBy { it.second.start }
@@ -246,4 +246,4 @@ private fun generateSchedules(input: List<CourseSection>, maxResults: Int): List
         .thenBy { it.firstClass }).take(maxResults)
 }
 private fun formatTime(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
-private fun dayName(day: Int) = listOf("", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado").getOrElse(day) { "Día $day" }
+private fun dayName(day: Int) = listOf("", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo", "Online").getOrElse(day) { "Día $day" }
